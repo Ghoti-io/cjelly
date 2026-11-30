@@ -212,15 +212,15 @@ CJ_API cj_result_t cj_capture_write_png(
     goto done;
   }
 
-  GIMG_Save_Report report = {0};
+  GIMG_Save_Report report = GIMG_SAVE_REPORT_INIT;
   if (gimg_doc_save(doc, stream, "png", NULL, &report) != GIMG_OK) {
     goto done;
   }
 
   const void * encoded = NULL;
   size_t encoded_size = 0;
-  gimg_stream_output_buffer(stream, &encoded, &encoded_size);
-  if (!encoded || encoded_size == 0) {
+  if (gimg_stream_output_buffer(stream, &encoded, &encoded_size) != GIMG_OK
+      || !encoded || encoded_size == 0) {
     goto done;
   }
 
