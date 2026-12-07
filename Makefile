@@ -427,7 +427,7 @@ TESTFLAGS := `PKG_CONFIG_PATH=$(PKG_CONFIG_LOOKUP_PATH) pkg-config --libs --cfla
 # coverage target does, because --coverage links the gcov runtime, whose
 # mangle_path check-symbols is right to reject in a shipping library and
 # wrong to reject in an instrumented one. Spelled as text's TEST_GATES is.
-TEST_GATES ?= check-symbols check-stamps check-aliasing check-headers check-quiet check-no-exit
+TEST_GATES ?= check-symbols check-stamps check-aliasing check-headers check-quiet check-no-exit check-sanitizer-build
 
 
 
@@ -725,7 +725,7 @@ $(APP_DIR)/main$(EXE_EXTENSION): \
 
 # General commands
 .PHONY: clean cloc docs docs-pdf coverage
-.PHONY: fuzz fuzz-clean test-asan test-ubsan
+.PHONY: fuzz fuzz-clean test-asan test-ubsan check-sanitizer-build
 # Release build commands
 .PHONY: all demo install test test-watch uninstall watch check-symbols check-stamps check-aliasing
 .PHONY: check-headers check-quiet check-render check-no-exit
@@ -1091,6 +1091,21 @@ ASAN_TEST_EXECUTABLES := $(addprefix $(ASAN_APP_DIR)/,$(addsuffix $(EXE_EXTENSIO
 	$(foreach pair,$(UNIT_TEST_PAIRS),$(word 2,$(subst |, ,$(pair))))))
 
 -include $(ASAN_TEST_EXECUTABLES:%=%.d)
+
+# The ASan tree is built with its own flags (-O1 and the instrumentation), and
+# with -Werror a warning that only those flags raise fails test-asan while
+# `make test` passes, and would go unseen until someone ran test-asan, because
+# nothing else builds the tree. So `make test` builds every ASan+UBSan test
+# program (the instrumented library's objects and its archive, and each test's
+# compile and link) without running them: running is test-asan's job. Linux
+# only, where the sanitizer is part of the toolchain.
+check-sanitizer-build: ## Fail if the ASan+UBSan test programs stop building
+ifeq ($(OS_NAME), Linux)
+check-sanitizer-build: $(ASAN_TEST_EXECUTABLES)
+	@printf 'The ASan+UBSan test programs build.\n'
+else
+	@printf 'check-sanitizer-build: skipped (Linux only)\n'
+endif
 
 # check-symbols is deliberately not a prerequisite. It inspects
 # $(APP_DIR)/$(TARGET), which this target does not build, so depending on it
