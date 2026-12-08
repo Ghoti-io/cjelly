@@ -4,7 +4,7 @@ PROJECT := cjelly
 BUILD ?= release
 # The version of this library. MINOR_VERSION carries the minor and the patch as
 # one dotted string; the two are split out below for the places that need three
-# separate integers. See CONVENTIONS.md section 4.
+# separate integers.
 MAJOR_VERSION := 0
 MINOR_VERSION := 0.0
 VERSION_MINOR_ONLY := $(word 1,$(subst ., ,$(MINOR_VERSION)))
@@ -40,7 +40,8 @@ ifeq ($(BUILD),debug)
 endif
 
 BASE_NAME := lib$(SUITE)-$(PROJECT)$(BRANCH).so
-# The symbol namespace token, from BRANCH. See CONVENTIONS.md section 4.
+# The symbol namespace token, from BRANCH, so that it matches the .pc file,
+# the install directory and the shared library.
 LIBVER_SYMBOL := $(shell echo "ghotiio_$(PROJECT)$(BRANCH)" | sed 's/[.-]/_/g')
 
 BASE_NAME_PREFIX := lib$(SUITE)-$(PROJECT)$(BRANCH)
@@ -132,10 +133,10 @@ endif
 # Installation prefix
 #
 # Defaults to the system location chosen above. Override it to install
-# somewhere else - the suite's bootstrap installs every library into a local
+# somewhere else - the suite's install.sh installs every library into a local
 # prefix so that each build resolves its dependencies through pkg-config,
 # exactly as a consumer would, rather than through a second code path that
-# only in-tree builds exercise. See CONVENTIONS.md section 1.
+# only in-tree builds exercise.
 #
 #     make install PREFIX=/path/to/prefix
 # ---------------------------------------------------------------------------
@@ -328,7 +329,7 @@ CUTIL_CFLAGS := $(shell PKG_CONFIG_PATH=$(PKG_CONFIG_LOOKUP_PATH) pkg-config --c
 CUTIL_LIBS := $(shell PKG_CONFIG_PATH=$(PKG_CONFIG_LOOKUP_PATH) pkg-config --libs $(CUTIL_PC) 2>/dev/null)
 ifeq ($(strip $(CUTIL_CFLAGS)),)
 ifndef SKIP_DEP_CHECK
-$(error ghoti.io-cutil was not found by pkg-config. Run ./bootstrap.sh in the parent folder to build and install the suite into a local prefix, then pass the same PREFIX here - or point PKG_CONFIG_PATH at the directory holding its .pc file. There is deliberately no sibling-checkout fallback: a second resolution path that only in-tree builds exercise is one that silently rots.)
+$(error ghoti.io-cutil was not found by pkg-config. Install it - the suite's install.sh (https://github.com/Ghoti-io/suite) builds and installs every library in dependency order - and pass the same PREFIX here, or point PKG_CONFIG_PATH at the directory holding its .pc file. There is deliberately no sibling-checkout fallback: a second resolution path that only in-tree builds exercise is one that silently rots.)
 endif
 endif
 LDFLAGS += $(CUTIL_LIBS)
@@ -346,7 +347,7 @@ IMAGE_LIBS := $(shell PKG_CONFIG_PATH=$(PKG_CONFIG_LOOKUP_PATH) pkg-config --lib
 # placeholder (a literal "(" is the tell).
 ifeq ($(strip $(IMAGE_CFLAGS)),)
 ifndef SKIP_DEP_CHECK
-$(error ghoti.io-image was not found by pkg-config. Run ./bootstrap.sh in the parent folder to build and install the suite into a local prefix, then pass the same PREFIX here - or point PKG_CONFIG_PATH at the directory holding its .pc file. There is deliberately no sibling-checkout fallback: a second resolution path that only in-tree builds exercise is one that silently rots.)
+$(error ghoti.io-image was not found by pkg-config. Install it - the suite's install.sh (https://github.com/Ghoti-io/suite) builds and installs every library in dependency order - and pass the same PREFIX here, or point PKG_CONFIG_PATH at the directory holding its .pc file. There is deliberately no sibling-checkout fallback: a second resolution path that only in-tree builds exercise is one that silently rots.)
 endif
 endif
 LDFLAGS += $(IMAGE_LIBS)
@@ -357,7 +358,7 @@ MODEL_CFLAGS := $(shell PKG_CONFIG_PATH=$(PKG_CONFIG_LOOKUP_PATH) pkg-config --c
 MODEL_LIBS := $(shell PKG_CONFIG_PATH=$(PKG_CONFIG_LOOKUP_PATH) pkg-config --libs $(MODEL_PC) 2>/dev/null)
 ifeq ($(strip $(MODEL_CFLAGS)),)
 ifndef SKIP_DEP_CHECK
-$(error ghoti.io-model was not found by pkg-config. Run ./bootstrap.sh in the parent folder to build and install the suite into a local prefix, then pass the same PREFIX here - or point PKG_CONFIG_PATH at the directory holding its .pc file. There is deliberately no sibling-checkout fallback: a second resolution path that only in-tree builds exercise is one that silently rots.)
+$(error ghoti.io-model was not found by pkg-config. Install it - the suite's install.sh (https://github.com/Ghoti-io/suite) builds and installs every library in dependency order - and pass the same PREFIX here, or point PKG_CONFIG_PATH at the directory holding its .pc file. There is deliberately no sibling-checkout fallback: a second resolution path that only in-tree builds exercise is one that silently rots.)
 endif
 endif
 LDFLAGS += $(MODEL_LIBS)
@@ -514,8 +515,7 @@ LIBVER_GEN := $(GEN_DIR)/ghoti.io/cjelly/libver_gen.h
 # for everyone who has built before and fails for everyone who has not, and
 # under -j it is a race rather than a clean failure.
 #
-# CONVENTIONS.md section 6 states the rule and section 12 warns that copying
-# a Makefile copies its defects. This is that: the release C rule and the
+# Copying a Makefile copies its defects, and this is that: the release C rule and the
 # ASan rule had it and the fuzz rule did not. From a clean tree, asking for
 # a single fuzz object failed outright:
 #
@@ -542,7 +542,7 @@ $(LIBVER_GEN): force-libver
 	fi
 	@mkdir -p $(@D)
 	@printf '%s\n' \
-		'// Generated by the Makefile. Do not edit; see CONVENTIONS.md section 4.' \
+		'// Generated by the Makefile. Do not edit.' \
 		'#ifndef GHOTI_IO_CJ_LIBVER_GEN_H' \
 		'#define GHOTI_IO_CJ_LIBVER_GEN_H' \
 		'' \
@@ -783,7 +783,7 @@ ifeq ($(OS_NAME), Linux)
 		printf "\033[0;31m\n### Exported symbols missing the $(LIBVER_SYMBOL)_ namespace ###\033[0m\n" >&2; \
 		printf "%s\n" "$$leaked" >&2; \
 		printf "\nEach needs a '#define <name> GHOTIIO_CJELLY(<name>)' line in namespace.h, or\n" >&2; \
-		printf "should not be exported. See CONVENTIONS.md section 4.\n" >&2; \
+		printf "should not be exported.\n" >&2; \
 		exit 1; \
 	fi
 	@shaders=$$(nm --defined-only $(APP_DIR)/$(STATIC_TARGET) \
@@ -813,8 +813,7 @@ ifeq ($(OS_NAME), Linux)
 		exit 1; \
 	fi
 	# *_internal.h is excluded: it declares internals, which are hidden on
-	# purpose. cjelly keeps those under include/ rather than src/ as the other
-	# libraries do; see CONVENTIONS.md section 13.
+	# purpose. cjelly keeps those under include/ rather than src/.
 	@unexported=$$(find include -name '*.h' ! -name '*_internal.h' -exec awk '/^#if DOXYGEN/{d=1} d==0 && /^[a-z_][A-Za-z0-9_ ]*\**[[:space:]]*cj_[a-z0-9_]+[[:space:]]*\(/{print FILENAME": "$$0} /^#endif/{d=0}' {} + \
 		| grep -vE 'typedef|static inline' || true); \
 	if [ -n "$$unexported" ]; then \
@@ -835,7 +834,6 @@ ifeq ($(OS_NAME), Linux)
 		printf "anything, so that the renames in namespace.h are already in effect. A\n" >&2; \
 		printf "header that skips it can name a type before that type has been renamed,\n" >&2; \
 		printf "producing two different types under one spelling.\n" >&2; \
-		printf "See CONVENTIONS.md section 4.\n" >&2; \
 		exit 1; \
 	fi
 # An include guard is `#ifndef X` IMMEDIATELY followed by `#define X`, and
